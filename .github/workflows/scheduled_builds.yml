@@ -18,8 +18,7 @@ jobs:
     name: Build ARM64 Image
     uses: ./.github/workflows/generic_build.yml
     with:
-      platforms: linux/arm64
-      runner: ubuntu-24.04-arm
+      runner: 'ubuntu-24.04-arm'
 
   scan-image:
     name: Scan Image for Vulnerabilities
@@ -38,6 +37,5 @@ jobs:
       packages: write # Publish the image to GHCR.
     secrets:
       DOCKER_REPOSITORY: ${{ secrets.DOCKER_REPOSITORY }}
-      GHCR_REPOSITORY: ${{ secrets.GHCR_REPOSITORY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
