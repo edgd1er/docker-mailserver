@@ -1,24 +1,49 @@
 services:
   mailserver:
-    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    image: edgd1er/docker-mailserver:edge
     container_name: mailserver
     # Provide the FQDN of your mail server here (Your DNS MX record should point to this value)
-    hostname: mail.example.com
-    env_file: mailserver.env
+    hostname: mail.mission.lan
+    #env_file: mymailserver.env
+    environment:
+      TZ: Europe/Paris
+      APTCACHER: "192.168.53.212"
+      LOG_LEVEL: 'trace'
+    build:
+      context: .
+      # Définition des plateformes pour Buildx
+      x-bake:
+        platforms:
+          - linux/amd64
+          - linux/arm64
+        # Autres options de build si nécessaire
+        tags:
+          - edgd1er/docker-mailserver:edge
+        cache-from:
+          - type=gha
+        cache-to:
+          - type=gha,mode=max
     # More information about the mail-server ports:
-    # https://docker-mailserver.github.io/docker-mailserver/latest/config/security/understanding-the-ports/
+    # https://docker-mailserver.github.io/docker-mailserver/latest/config/security/understanding-the-ports
     ports:
-      - "25:25"    # SMTP  (explicit TLS => STARTTLS, Authentication is DISABLED => use port 465/587 instead)
-      - "143:143"  # IMAP4 (explicit TLS => STARTTLS)
-      - "465:465"  # ESMTP (implicit TLS)
-      - "587:587"  # ESMTP (explicit TLS => STARTTLS)
-      - "993:993"  # IMAP4 (implicit TLS)
+      - "26:25"    # SMTP  (explicit TLS => STARTTLS, Authentication is DISABLED => use port 465/587 instead)
+      - "144:143"  # IMAP4 (explicit TLS => STARTTLS)
+      - "466:465"  # ESMTP (implicit TLS)
+      - "588:587"  # ESMTP (explicit TLS => STARTTLS)
+      - "994:993"  # IMAP4 (implicit TLS)
     volumes:
-      - ./docker-data/dms/mail-data/:/var/mail/
-      - ./docker-data/dms/mail-state/:/var/mail-state/
-      - ./docker-data/dms/mail-logs/:/var/log/mail/
+      #- ./docker-data/dms/mail-data/:/var/mail/
+      - mail-data:/var/mail/
+      #- ./docker-data/dms/mail-state/:/var/mail-state/
+      - mail-state:/var/mail-state/
+      #- ./docker-data/dms/mail-logs/:/var/log/mail/
+      - mail-logs:/var/log/mail/
       - ./docker-data/dms/config/:/tmp/docker-mailserver/
-      - /etc/localtime:/etc/localtime:ro
+      #- config:/tmp/docker-mailserver/
+      #- /etc/localtime:/etc/localtime:ro
+      - /mnt/DOCS/Documents/user/Documents/Linux/docker/DOCKER_CONFIG/certificates/cas.cert.pem:/tmp/docker-mailserver/ssl/demoCA/cacert.pem
+      - /mnt/DOCS/Documents/user/Documents/Linux/docker/DOCKER_CONFIG/certificates/fullchain_mail.cert.pem:/tmp/docker-mailserver/ssl/mail.mission.lan-cert.pem
+      - /mnt/DOCS/Documents/user/Documents/Linux/docker/DOCKER_CONFIG/certificates/intermediateCA/private/traefik_mail.key.pem:/tmp/docker-mailserver/ssl/mail.mission.lan-key.pem
     restart: always
     stop_grace_period: 1m
     # Uncomment if using `ENABLE_FAIL2BAN=1`:
@@ -26,5 +51,12 @@ services:
     #   - NET_ADMIN
     # The image does not configure a healthcheck (it is not part of the OCI image spec), `dms-healthcheck` checks all enabled services:
     healthcheck:
-      test: dms-healthcheck
-      start_period: 30s
+      test: "ss --listening --tcp | grep -P 'LISTEN.+:smtp' || exit 1"
+      timeout: 3s
+      retries: 1
+
+volumes:
+  mail-data:
+  mail-state:
+  mail-logs:
+  config:

@@ -12,16 +12,21 @@
 ARG DEBIAN_FRONTEND=noninteractive
 ARG DOVECOT_COMMUNITY_REPO=0
 ARG LOG_LEVEL=trace
-
-#
-# base stage installs all packages
-#
+ARG APTCACHER=""
 
 FROM docker.io/debian:13-slim AS stage-base
 
+ARG APTCACHER
 ARG DEBIAN_FRONTEND
 ARG DOVECOT_COMMUNITY_REPO
 ARG LOG_LEVEL
+
+SHELL ["/bin/bash", "-e", "-o", "pipefail", "-c"]
+
+RUN if [[ -n ${APTCACHER:-""} ]]; then \
+    printf "Acquire::http::Proxy \"http://%s:3142\";" "${APTCACHER}">/etc/apt/apt.conf.d/01proxy ; \
+    printf "Acquire::https::Proxy \"http://%s:3142\";" "${APTCACHER}">>/etc/apt/apt.conf.d/01proxy; \
+    fi
 
 # -----------------------------------------------
 # --- Packages ----------------------------------
@@ -30,6 +35,7 @@ ARG LOG_LEVEL
 COPY --chmod=+x rootfs/usr/local/bin/sedfile /usr/local/bin/sedfile
 COPY build.sh /build/
 COPY rootfs/usr/local/lib/dms/helpers/log.sh /usr/local/lib/dms/helpers/log.sh
+COPY rootfs/8738559E26F671DF9E2C6D9E683BF1BEBD0A882C.asc /tmp/
 
 RUN /bin/bash /build/build.sh && rm -r /build
 
@@ -176,6 +182,48 @@ EOF
 
 # `rootfs/usr/local/bin/` holds the commands (in `PATH`), `rootfs/usr/local/lib/dms/` holds everything they and the startup sequence `source`.
 COPY --chmod=755 rootfs/usr/local/ /usr/local/
+
+# --------------------------------
+# ------- rewrite address --------
+# --------------------------------
+# sender: SRS_DOMAINNAME rewrite sender domain
+# recipient: docker exec -ti <CONTAINER NAME> setup alias add postmaster@example.com user@example.com
+# add map to main.conf
+RUN postconf -e smtp_generic_maps=hash:/etc/postfix/generic ;\
+    echo -e "# rewrite recipient address: format \n#email/user email" >/etc/postfix/generic ;\
+    echo -e "# copy all locally sent mail to the sent account">/etc/postfix/bcc_map ; \
+    postconf -e alias_maps=hash:/etc/aliases ;\
+    #postconf -e sender_canonical_maps=hash:/etc/postfix/sender_canonical ; \
+    #postconf -e recipient_canonical_maps=hash:/etc/postfix/recipient_canonical ; \
+    postconf -e smtp_generic_maps=hash:/etc/postfix/generic ; \
+    postconf -e sender_bcc_maps=hash:/etc/postfix/bcc_map ; \
+    postconf | grep -oP "(?<=maps = hash:).*" |grep -v alias | xargs -I {} postmap \{\};
+
+# --------------------------------
+# --- Aliases --------------------
+# --------------------------------
+# hadolint ignore=SC2016
+RUN echo -e "if [ -f ~/.bash_aliases ]; then \n. ~/.bash_aliases\nfi" >>/root/.bashrc \
+    && echo 'alias salias="source ~/.bash_aliases"' >/root/.bash_aliases \
+    && echo 'alias modalias="nano ~/.bash_aliases"' >>/root/.bash_aliases \
+    && echo 'alias ll="ls -al"' >>/root/.bash_aliases \
+    && echo 'alias addvim="apt update && apt install --no-install-recommends vim"' >>/root/.bash_aliases \
+    && echo 'function postquery(){ postmap -q \${1} hash:/etc/postfix/\${2}; }' >>/root/.bash_aliases \
+    && echo "alias aliaslist=\"setup alias list | sed 's/\*/setup alias del/'\"" >>/root/.bash_aliases \
+    # && echo "alias aliasdelall=\"setup alias list | awk '/\*/{system(\"setup alias del \"\\\$2\" \"\\\$3) }'\"" >>/root/.bash_aliases \
+    # view queued messages \
+    && echo "alias postview=\"postqueue -p | grep -oP \"^[[:alnum:]]+\" | grep -v \"Mail\" | xargs postcat -bh -q | more\"" >>/root/.bash_aliases \
+    && echo "alias postview2=\"mailq | awk '/^[A-F0-9]+/ {print \$1}' |while read a ; do echo \\\"QUEUE_ID: \${a}\\\";postcat -bh -q \${a%%\**};done\"" >>/root/.bash_aliases \
+    && echo 'alias postflush="postqueue -f"' >>/root/.bash_aliases \
+    && echo "alias queuedelete=\"mailq | grep -oP '^[0-9A-Z]+' |xargs -I % postsuper -d %\"" >>/root/.bash_aliases \
+    && echo "alias queuedelete2=\"mailq | grep -oP '^[0-9A-Z]+' | while read a;do postsuper -d \\${a%%\**} ; done\"" >>/root/.bash_aliases \
+    && echo "alias virtgen='postmap /etc/postfix/virtual'" >>/root/.bash_aliases \
+    && echo "alias sendergen='postmap /etc/postfix/sender_canonical'" >>/root/.bash_aliases \
+    && echo "alias recipientgen='postmap /etc/postfix/recipient_canonical'" >>/root/.bash_aliases \
+    && echo "alias postgen='postconf | grep -oP \"(?<=maps = )(texthash|text|)[^\$].*\"|grep -v alias | grep -oP \"/etc/.+\" | xargs -I {} postmap -v \{\}; postfix reload;'" >>/root/.bash_aliases \
+    && echo "function getignore(){ for j in \$(fail2ban-client status | grep -oP '(?<=Jail list:)[\s]+\K.*' | tr ',' ' '); do echo \$j;fail2ban-client get \${j} ignoreip;done;}" >>/root/.bash_aliases \
+    && cp -vf /root/.bash_aliases /etc/profile.d/00_aliases.sh && chmod 755 /etc/profile.d/00_aliases.sh \
+    && [[ -f /etc/apt/apt.conf.d/01proxy ]] && rm -f /etc/apt/apt.conf.d/01proxy || true
 
 #
 # final stage focuses only on image config
