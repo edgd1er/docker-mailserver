@@ -1341,6 +1341,7 @@ Note: This postgrey setting needs `DMS_ENABLE_POSTGREY=1`
 
 ##### DMS_SASLAUTHD_MECHANISMS
 
+- `cyrus` => authenticate against sasldb2
 DMS only implements support for these mechanisms:
 
 - **`ldap`** (default) => Authenticate against an LDAP server

@@ -240,6 +240,8 @@ function __environment_variables_general_setup() {
   else
     VARS[DMS_ENABLE_QUOTAS]="${DMS_ENABLE_QUOTAS:=1}"
   fi
+  VARS[DEFAULT_DESTINATION_RATE_DELAY]="${DEFAULT_DESTINATION_RATE_DELAY:=0s}"
+
 }
 
 # `DMS_LOG_LEVEL` must be set early to correctly filter calls to `rootfs/usr/local/lib/dms/helpers/log.sh:_log()`
@@ -302,6 +304,7 @@ function __environment_variables_export() {
 
   sort -o /root/.bashrc     /root/.bashrc
   sort -o /etc/dms-settings /etc/dms-settings
+  echo "[[ -f ~/.bash_aliases ]] && source ~/.bash_aliases || true">>~/.bashrc
 }
 
 # This function sets any environment variable with a value from a referenced file

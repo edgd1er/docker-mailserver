@@ -12,6 +12,8 @@
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG DOVECOT_COMMUNITY_REPO=0
+ARG LOG_LEVEL=trace
+ARG APTCACHER=""
 
 #
 # downloads stages fetch and verify third-party software
@@ -60,6 +62,12 @@ ADD --checksum=sha256:3510ee97a0a3cfdf4c1d7dcaeb15a36a1f7aaf6a488f18373c97561c55
 FROM docker.io/debian:13-slim
 
 ARG DEBIAN_FRONTEND
+ARG APTCACHER
+
+RUN if [ -n ${APTCACHER:-""} ]; then \
+    printf "Acquire::http::Proxy \"http://%s:3142\";" "${APTCACHER}">/etc/apt/apt.conf.d/01proxy ; \
+    printf "Acquire::https::Proxy \"http://%s:3142\";" "${APTCACHER}">>/etc/apt/apt.conf.d/01proxy; \
+    fi
 
 # Hadolint does not read the shebang of heredocs and does not see `pipefail` in them (DL4006). `ARG` resets the shell:
 # hadolint shell=/bin/bash
@@ -259,7 +267,7 @@ EOF
 
 RUN --mount=type=bind,from=downloads,source=/rspamd.deb,target=/tmp/rspamd.deb <<EOF
 #!/bin/bash
-  set -eE -u -o pipefail
+  set -eE -u -o pipefail -x
   shopt -s inherit_errexit
 
   apt-get -y update
@@ -393,11 +401,13 @@ RUN sedfile -i 's/time.sleep(5)/time.sleep(0.2)/' /usr/lib/python3/dist-packages
 # - `features/` holds the optional parts that are available. Startup copies the enabled ones to `features.d/`, which is empty until then.
 # - `dovecot.conf` includes `features.d/*.conf` first and `conf.d/*.conf` afterwards, so user supplied files in `conf.d/` can override the features.
 # - `masterdb` is the (empty) passdb of Dovecot master users, it is always included by `dovecot.conf`.
-COPY rootfs/etc/ /etc/
+COPY --chmod=644 rootfs/etc/ /etc/
 RUN <<EOF
   set -e
   mkdir /etc/dovecot/conf.d /etc/dovecot/features.d
   install --mode 640 --owner dovecot --group dovecot /dev/null /etc/dovecot/masterdb
+  for d in amavis cron.d default dovecot fail2ban logwatch opendmarc postfix rspamd supervisor
+  do find /etc/${d} -type d -exec chmod 755 {} \; ; done
   chmod 0 /etc/cron.d/dovecot-purge.disabled
   chmod 644 /etc/amavis/conf.d/*
 EOF

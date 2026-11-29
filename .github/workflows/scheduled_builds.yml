@@ -50,6 +50,5 @@ jobs:
       attestations: write # Store the build provenance attestations.
     secrets:
       DOCKER_REPOSITORY: ${{ secrets.DOCKER_REPOSITORY }}
-      GHCR_REPOSITORY: ${{ secrets.GHCR_REPOSITORY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
