@@ -26,8 +26,6 @@ on: # yamllint disable-line rule:truthy
     secrets:
       DOCKER_REPOSITORY:
         required: true
-      GHCR_REPOSITORY:
-        required: true
       DOCKER_USERNAME:
         required: true
       DOCKER_PASSWORD:
@@ -115,6 +113,5 @@ jobs:
       dry-run: ${{ inputs.dry-run }}
     secrets:
       DOCKER_REPOSITORY: ${{ secrets.DOCKER_REPOSITORY }}
-      GHCR_REPOSITORY: ${{ secrets.GHCR_REPOSITORY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}

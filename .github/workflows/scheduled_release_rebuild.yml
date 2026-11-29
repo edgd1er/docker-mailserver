@@ -33,10 +33,10 @@ on: # yamllint disable-line rule:truthy
         required: false
         type: boolean
         default: false
-  schedule:
+#  schedule:
     # Not at minute 0: GitHub delays or drops scheduled runs
     # at the start of the hour, when load is highest.
-    - cron: 35 4 * * *
+#    - cron: 35 4 * * *
 
 permissions:
   contents: read
@@ -297,6 +297,5 @@ jobs:
       dry-run: ${{ inputs.dry-run == true }}
     secrets:
       DOCKER_REPOSITORY: ${{ secrets.DOCKER_REPOSITORY }}
-      GHCR_REPOSITORY: ${{ secrets.GHCR_REPOSITORY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}

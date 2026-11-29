@@ -208,7 +208,6 @@ function __environment_variables_general_setup() {
   VARS[SUPERVISOR_LOGLEVEL]="${SUPERVISOR_LOGLEVEL:=warn}"
   VARS[TZ]="${TZ:=}"
   VARS[UPDATE_CHECK_INTERVAL]="${UPDATE_CHECK_INTERVAL:=1d}"
-
   _log 'trace' 'Setting environment variables that require other variables to be set first'
 
   # The Dovecot Quotas feature requires an IMAP service, and is opt-in with the LDAP provisioner. Disable it
@@ -220,6 +219,8 @@ function __environment_variables_general_setup() {
   else
     VARS[ENABLE_QUOTAS]="${ENABLE_QUOTAS:=1}"
   fi
+  VARS[DEFAULT_DESTINATION_RATE_DELAY]="${DEFAULT_DESTINATION_RATE_DELAY:=0s}"
+
 }
 
 # `LOG_LEVEL` must be set early to correctly filter calls to `rootfs/usr/local/lib/dms/helpers/log.sh:_log()`
@@ -276,6 +277,7 @@ function __environment_variables_export() {
 
   sort -o /root/.bashrc     /root/.bashrc
   sort -o /etc/dms-settings /etc/dms-settings
+  echo "[[ -f ~/.bash_aliases ]] && source ~/.bash_aliases || true">>~/.bashrc
 }
 
 # This function sets any environment variable with a value from a referenced file

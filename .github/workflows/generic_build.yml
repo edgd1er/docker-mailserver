@@ -1,7 +1,22 @@
----
-name: Build the DMS Container Image
+name: 'Build the DMS Container Image'
 
-on: # yamllint disable-line rule:truthy
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        required: false
+        type: string
+        default: linux/amd64
+      runner:
+        description: " define runner"
+        required: false
+        type: string
+        default: ubuntu-24.04
+      no-cache:
+        required: false
+        type: boolean
+        default: false
+
   workflow_call:
     inputs:
       platforms:
@@ -29,6 +44,7 @@ on: # yamllint disable-line rule:truthy
         type: boolean
         default: false
 
+
 permissions:
   contents: read
 
@@ -49,7 +65,7 @@ jobs:
 
       # GitHub cache keys MUST NOT contain commas. Sanitize `linux/amd64` and
       # `linux/amd64,linux/arm64` into `linux-amd64` / `linux-amd64-linux-arm64`.
-      - name: Derive cache scope from platforms
+      - name: 'Derive cache scope from platforms'
         id: cache-scope
         shell: bash
         run: echo "name=${CACHE_PREFIX}$(tr ',/' '--' <<< "${PLATFORMS}")" >>"${GITHUB_OUTPUT}"
@@ -58,7 +74,7 @@ jobs:
           CACHE_PREFIX: ${{ inputs.cache-prefix }}
 
       # Native ARM64 runners do not need QEMU. AMD64-only builds skip it too.
-      - name: Set up QEMU
+      - name: 'Set up QEMU'
         if: contains(inputs.platforms, 'arm64') && runner.arch != 'ARM64'
         uses: docker/setup-qemu-action@v4.4.0
         with:
@@ -67,12 +83,24 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
 
-      - name: Build images
-        uses: docker/build-push-action@v7.4.0
+      - name: 'Generate metadata tags'
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: edgd1er/docker-mailserver
+          tags: |
+            type=schedule,pattern=nightly
+            type=edge,branch=develop
+            type=ref,event=branch
+
+      - name: 'Build images'
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ inputs.platforms }}
-          no-cache: ${{ inputs.no-cache }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          no-cache: ${{ inputs.no-cache || false }}
           # Per-platform GHA scope. BuildKit matches at the layer level, so the
           # newest successful build overwrites the scope (no content-digest key).
           cache-from: type=gha,scope=${{ steps.cache-scope.outputs.name }}
